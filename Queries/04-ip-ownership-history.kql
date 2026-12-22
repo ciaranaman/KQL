@@ -1,0 +1,12 @@
+// Historical observations, not authoritative lease ownership.
+let AlertIP = "10.20.30.45";
+DeviceNetworkInfo
+| where Timestamp > ago(30d)
+| where IPAddresses contains AlertIP
+| mv-expand Address = parse_json(IPAddresses)
+| extend AssignedIP = tostring(Address.IPAddress)
+| where AssignedIP == AlertIP
+| summarize FirstSeen=min(Timestamp), LastSeen=max(Timestamp), Observations=count(),
+    MacAddresses=make_set(MacAddress,20), AdapterNames=make_set(NetworkAdapterName,20)
+    by DeviceName, DeviceId, AssignedIP
+| order by LastSeen desc
