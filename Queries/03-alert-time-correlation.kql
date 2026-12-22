@@ -1,0 +1,26 @@
+// Replace AlertTime with the suspicious activity time, not alert creation time.
+let AlertDevice = "LAPTOP123";
+let AlertIP = "10.20.30.45";
+let AlertTime = datetime(2026-12-15T10:00:00Z);
+let NearWindow = 1h;
+DeviceNetworkInfo
+| where Timestamp between ((AlertTime - 14d) .. (AlertTime + 1d))
+| where IPAddresses contains AlertIP
+| mv-expand Address = parse_json(IPAddresses)
+| extend AssignedIP = tostring(Address.IPAddress)
+| where AssignedIP == AlertIP
+| extend IsNamedDevice = tostring(split(DeviceName, ".")[0]) =~ AlertDevice
+| summarize FirstSeen=min(Timestamp), LastSeen=max(Timestamp),
+    LastBeforeAlert=maxif(Timestamp, Timestamp <= AlertTime),
+    FirstAfterAlert=minif(Timestamp, Timestamp > AlertTime),
+    NearObservations=countif(Timestamp between ((AlertTime-NearWindow)..(AlertTime+NearWindow))),
+    Observations=count(), MacAddresses=make_set(MacAddress,20),
+    AdapterNames=make_set(NetworkAdapterName,20)
+    by DeviceId, DeviceName, AssignedIP, IsNamedDevice
+| extend Assessment=case(
+    IsNamedDevice and NearObservations > 0, "Named laptop observed near activity",
+    IsNamedDevice and isnotnull(LastBeforeAlert), "Historical named laptop association",
+    IsNamedDevice, "Named laptop observed after activity",
+    NearObservations > 0, "Other device observed near activity",
+    "Other historical association")
+| order by IsNamedDevice desc, NearObservations desc, LastSeen desc
