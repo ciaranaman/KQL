@@ -1,0 +1,15 @@
+// Review evidence roles manually; do not infer origin/reuse from IP columns.
+let Alerts = AlertInfo
+| where Timestamp > ago(30d)
+| where ServiceSource =~ "Microsoft Defender for Identity"
+| where Title contains "pass-the-ticket" or Title contains "pass the ticket"
+| summarize arg_min(Timestamp, *) by AlertId
+| project AlertId, AlertTime=Timestamp, Title, Severity;
+Alerts
+| join kind=leftouter (
+    AlertEvidence
+    | where Timestamp > ago(30d)
+    | project AlertId, EvidenceTime=Timestamp, EntityType, EvidenceRole,
+        DeviceName, DeviceId, AccountName, AccountDomain, AdditionalFields
+) on AlertId
+| order by AlertTime desc
