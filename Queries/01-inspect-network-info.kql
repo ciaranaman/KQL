@@ -1,0 +1,7 @@
+let TargetDevice = "LAPTOP123";
+DeviceNetworkInfo
+| where Timestamp > ago(7d)
+| where tostring(split(DeviceName, ".")[0]) =~ TargetDevice
+| project Timestamp, DeviceName, DeviceId, NetworkAdapterName, MacAddress, IPAddresses
+| order by Timestamp desc
+| take 20
