@@ -1,0 +1,13 @@
+// Observation bounds are not DHCP lease boundaries.
+let TargetDevice = "LAPTOP123";
+let AlertIP = "10.20.30.45";
+DeviceNetworkInfo
+| where Timestamp > ago(30d)
+| where tostring(split(DeviceName, ".")[0]) =~ TargetDevice
+| mv-expand Address = parse_json(IPAddresses)
+| extend AssignedIP = tostring(Address.IPAddress)
+| where isnotempty(AssignedIP)
+| summarize FirstSeen=min(Timestamp), LastSeen=max(Timestamp), Observations=count()
+    by DeviceName, DeviceId, AssignedIP, MacAddress, NetworkAdapterName
+| extend MatchesAlertIP = AssignedIP == AlertIP
+| order by MatchesAlertIP desc, LastSeen desc
